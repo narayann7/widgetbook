@@ -156,3 +156,5 @@ app.*.symbols
 
 **/CLAUDE.md
 .claude/
+# fvm local SDK symlink
+.fvm/

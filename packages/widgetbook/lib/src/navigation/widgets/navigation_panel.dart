@@ -7,7 +7,6 @@ import '../../state/widgetbook_state.dart';
 import '../nodes/nodes.dart';
 import 'navigation_tree_node.dart';
 import 'search_field.dart';
-import 'stats_banner.dart';
 
 @internal
 class NavigationPanel extends StatefulWidget {
@@ -113,13 +112,6 @@ class _NavigationPanelState extends State<NavigationPanel> {
                   ),
                 )
               : const SizedBox(),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: StatsBanner(
-            componentsCount: WidgetbookState.of(context).root.componentsCount,
-            useCasesCount: WidgetbookState.of(context).root.useCasesCount,
-          ),
         ),
       ],
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:meta/meta.dart';
 
+import '../../state/widgetbook_state.dart';
 import '../nodes/nodes.dart';
 import 'navigation_tree_tile.dart';
 
@@ -12,6 +13,8 @@ class NavigationTreeNode extends StatefulWidget {
     this.selectedNode,
     this.onNodeSelected,
     this.enableLeafComponents = true,
+    this.depth = 0,
+    this.cascadeExpanded = false,
   });
 
   final WidgetbookNode node;
@@ -19,18 +22,48 @@ class NavigationTreeNode extends StatefulWidget {
   final ValueChanged<WidgetbookNode>? onNodeSelected;
   final bool enableLeafComponents;
 
+  /// Depth in the navigation tree; top-level nodes are 0. Only depth-0 nodes
+  /// start expanded, so the tree opens collapsed below the root folder.
+  final int depth;
+
+  /// Set by an ancestor that was expanded by the user, so the whole subtree
+  /// opens at once instead of one level per tap.
+  final bool cascadeExpanded;
+
   @override
   State<NavigationTreeNode> createState() => _NavigationTreeNodeState();
 }
 
 class _NavigationTreeNodeState extends State<NavigationTreeNode> {
-  late bool isExpanded;
+  late bool isExpanded = widget.depth == 0 || widget.cascadeExpanded;
+  bool _seeded = false;
+
+  // True once the user expanded this node, so its children cascade open.
+  bool _userExpanded = false;
+
+  bool get _cascadeDown => _userExpanded || widget.cascadeExpanded;
 
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
 
-    isExpanded = widget.node.isInitiallyExpanded;
+    // Seed once per mount. Top-level nodes open; deeper nodes stay collapsed,
+    // unless a search query is active or an ancestor cascaded the subtree open.
+    if (!_seeded) {
+      final query = WidgetbookState.of(context).query ?? '';
+      isExpanded = widget.depth == 0 || widget.cascadeExpanded || query.isNotEmpty;
+      _seeded = true;
+    }
+  }
+
+  @override
+  void didUpdateWidget(NavigationTreeNode oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // A cascade reaching an already-mounted node opens it too.
+    if (widget.cascadeExpanded && !oldWidget.cascadeExpanded) {
+      isExpanded = true;
+    }
   }
 
   @override
@@ -59,7 +92,11 @@ class _NavigationTreeNodeState extends State<NavigationTreeNode> {
           isSelected: targetNode.path == widget.selectedNode?.path,
           enableLeafComponents: widget.enableLeafComponents,
           onTap: () {
-            setState(() => isExpanded = !isExpanded);
+            setState(() {
+              isExpanded = !isExpanded;
+              // Cascade the subtree open only when the user opens the node.
+              _userExpanded = isExpanded;
+            });
             widget.onNodeSelected?.call(targetNode);
           },
         ),
@@ -83,6 +120,8 @@ class _NavigationTreeNodeState extends State<NavigationTreeNode> {
                     selectedNode: widget.selectedNode,
                     onNodeSelected: widget.onNodeSelected,
                     enableLeafComponents: widget.enableLeafComponents,
+                    depth: widget.depth + 1,
+                    cascadeExpanded: _cascadeDown,
                   ),
                 ),
               ),
